@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Solitario di scienze – Viventi e non viventi</title>
+<style>
+:root{--bg:#eef1f5;--fg:#1f2430;--card:#fff;--mut:#5b6472;--c1:#d97706;--c2:#2f855a;--c3:#2b6cb0;--c4:#6b46c1;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root:not([data-theme="light"]){color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171a21;--fg:#eef1f5;--card:#262b36;--mut:#a9b1bf}}
+:root[data-theme="dark"]{--bg:#171a21;--fg:#eef1f5;--card:#262b36;--mut:#a9b1bf}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Verdana,"Trebuchet MS",system-ui,sans-serif;min-height:100vh;padding:10px}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}
+h1{font-size:1.1rem;margin:0}
+button{font:inherit;border:2px solid var(--c3);background:var(--card);color:var(--fg);border-radius:10px;padding:6px 12px;cursor:pointer}
+button.on{background:var(--c3);color:#fff}
+#info{color:var(--mut);font-size:.9rem}
+#top{display:flex;align-items:center;gap:14px;justify-content:center;margin:6px 0 14px;flex-wrap:wrap}
+#stock{min-width:150px;min-height:170px;display:flex;align-items:center;justify-content:center;border:3px dashed var(--mut);border-radius:14px;padding:8px}
+.card{background:var(--card);border:3px solid var(--mut);border-radius:12px;width:120px;height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;user-select:none}
+.card .e{font-size:64px;line-height:1}
+.card .t{font-weight:800;font-size:1rem;text-transform:uppercase;letter-spacing:.03em}
+.card.sel{border-color:#f59e0b;box-shadow:0 0 0 4px #f59e0b88}
+.card.shake{animation:sh .35s}
+@keyframes sh{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+@media(prefers-reduced-motion:reduce){.card.shake{animation:none;border-color:#d64545}}
+#cols{display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr));max-width:1000px;margin:0 auto}
+#cols.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.col{border:3px solid var(--k);border-radius:14px;min-height:260px;padding:6px;background:var(--card);cursor:pointer}
+.col.hint{outline:5px solid #f59e0b}
+.col h2{margin:0 0 8px;font-size:.95rem;text-align:center;color:var(--k)}
+.col h2 span{display:block;font-size:34px}
+.mini{width:100%;height:46px;margin-bottom:-18px;border:2px solid var(--k);border-radius:9px;background:var(--card);display:flex;align-items:center;gap:6px;padding:0 8px;font-size:.8rem;font-weight:700;text-transform:uppercase}
+.mini i{font-style:normal;font-size:28px}
+#msg{text-align:center;font-weight:700;min-height:1.6em;margin:10px 0}
+#win{display:none;text-align:center;font-size:1.2rem;padding:16px;border:3px solid var(--c2);border-radius:14px;max-width:520px;margin:10px auto;background:var(--card)}
+@media(max-width:640px){#cols{grid-template-columns:repeat(2,minmax(0,1fr))}.card{width:104px;height:132px}.card .e{font-size:54px}}
+</style>
+</head>
+<body>
+<header>
+<h1>🃏 Solitario di scienze: viventi e non viventi</h1>
+<div><button id="m4" class="on">4 colonne</button> <button id="m2">2 colonne</button> <button id="new">↻ Nuova partita</button></div>
+</header>
+<div id="top"><div id="stock"></div><button id="say" title="Leggi la parola">🔊</button><span id="info"></span></div>
+<div id="msg" role="status" aria-live="polite"></div>
+<div id="cols"></div>
+<div id="win"></div>
+<script>
+const D={
+ an:{n:"Animali",i:"🐾",k:"var(--c1)",v:1,c:[["🐶","cane"],["🐱","gatto"],["🐟","pesce"],["🐦","uccello"],["🐄","mucca"],["🦋","farfalla"]]},
+ pi:{n:"Piante",i:"🌱",k:"var(--c2)",v:1,c:[["🌳","albero"],["🌻","girasole"],["🌹","rosa"],["🌵","cactus"],["🌴","palma"],["🌷","tulipano"]]},
+ na:{n:"Natura non vivente",i:"🪨",k:"var(--c3)",v:0,c:[["🪨","sasso"],["💧","acqua"],["☀️","sole"],["☁️","nuvola"],["⛰️","montagna"],["🔥","fuoco"]]},
+ og:{n:"Oggetti",i:"🧸",k:"var(--c4)",v:0,c:[["🚗","auto"],["⚽","palla"],["📚","libro"],["✏️","matita"],["🪑","sedia"],["🧸","orsetto"]]}
+};
+let mode=4,deck=[],placed={},err=0,cur=0,tries=0;
+const $=id=>document.getElementById(id);
+function cols(){return mode===4?["an","pi","na","og"]:["V","N"]}
+function colInfo(id){return id==="V"?{n:"Viventi",i:"🌿",k:"var(--c2)"}:id==="N"?{n:"Non viventi",i:"🪨",k:"var(--c3)"}:D[id]}
+function target(cat){const c=D[cat];return mode===4?cat:(c.v?"V":"N")}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function start(){
+  deck=[];Object.keys(D).forEach(k=>D[k].c.forEach(x=>deck.push({e:x[0],t:x[1],cat:k})));
+  shuffle(deck);placed={};cols().forEach(c=>placed[c]=[]);err=0;tries=0;
+  $("win").style.display="none";$("msg").textContent="";draw();
+}
+function draw(){
+  const box=$("cols");box.className=mode===2?"two":"";box.innerHTML="";
+  cols().forEach(id=>{const c=colInfo(id),d=document.createElement("div");d.className="col";d.dataset.id=id;d.style.setProperty("--k",c.k);
+    d.innerHTML='<h2><span>'+c.i+'</span>'+c.n+'</h2>'+placed[id].map(x=>'<div class="mini"><i>'+x.e+'</i>'+x.t+'</div>').join("");
+    d.onclick=()=>drop(id);box.append(d)});
+  const s=$("stock");s.innerHTML="";
+  if(deck.length){const x=deck[0];s.innerHTML='<div class="card sel" id="cur"><div class="e">'+x.e+'</div><div class="t">'+x.t+'</div></div>'}
+  else s.textContent="✔";
+  $("info").textContent="Carte rimaste: "+deck.length;
+  if(!deck.length){$("win").style.display="block";$("win").innerHTML="🎉 Bravo! Hai finito.<br>Errori: "+err}
+}
+function say(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="it-IT";u.rate=.9;speechSynthesis.speak(u)}catch(e){}}
+function drop(id){
+  if(!deck.length)return;const x=deck[0];
+  if(id===target(x.cat)){placed[id].push(x);deck.shift();tries=0;$("msg").textContent="✅ Giusto!";draw()}
+  else{err++;tries++;$("msg").textContent="❌ Riprova";const c=$("cur");c.classList.remove("shake");void c.offsetWidth;c.classList.add("shake");
+    if(tries>=2){const h=document.querySelector('.col[data-id="'+target(x.cat)+'"]');if(h)h.classList.add("hint");$("msg").textContent="💡 Guarda la colonna illuminata"}}
+}
+$("say").onclick=()=>deck.length&&say(deck[0].t);
+$("new").onclick=start;
+function setMode(m){mode=m;$("m4").classList.toggle("on",m===4);$("m2").classList.toggle("on",m===2);start()}
+$("m4").onclick=()=>setMode(4);$("m2").onclick=()=>setMode(2);
+start();
+</script>
+</body>
+</html>
